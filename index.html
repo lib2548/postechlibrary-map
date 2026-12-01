@@ -221,7 +221,7 @@
 // 🚀 1. 특수 위치 매핑
     const specialLocations = {
         "신착서가": { floor: 2, ids: ["_2F_new1", "_2F_new2"], name: "신착서가" },
-        "영어교양": { floor: 2, ids: ["_2F_Eng", "2f_Eng"], name: "영어교양" },
+        "영어교양": { floor: 2, ids: ["_2f_Eng"], name: "영어교양" },
         "삼각서가A": { floor: 2, ids: ["_2F_CUA"], name: "삼각서가 A" },
         "삼각서가B": { floor: 2, ids: ["_2F_CUB"], name: "삼각서가 B" },
         "삼각서가C": { floor: 2, ids: ["_2F_CUC1"], name: "삼각서가 C" },
@@ -293,7 +293,7 @@
         { id: "_3F-322", name: "서가 322 앞면", start: "HG176.7.G57", end: "HG4930.L69" },
         { id: "_3F-322", name: "서가 322 뒷면", start: "HG4930.M43", end: "HM449.B39" },
         { id: "_3F-323", name: "서가 323 앞면", start: "HM465.김24", end: "HN730.5.A8" },
-        { id: "_3F-323", name: "서가 323 뒷면", start: "HV730.5.A8", end: "HQ1236.한16" },
+        { id: "_3F-323", name: "서가 323 뒷면", start: "HN730.5.A8", end: "HQ1236.한16" },
         { id: "_3F-324", name: "서가 324 앞면", start: "HQ1236.C67", end: "HX44.X6" },
         { id: "_3F-324", name: "서가 324 뒷면", start: "HX71.김67", end: "JF1674.최44" },
         { id: "_3F-325", name: "서가 325 앞면", start: "JF1725.신15", end: "JX1974.N56" },
@@ -352,7 +352,7 @@
         { id: "_3F-351", name: "서가 351 뒷면", start: "QC173.조78", end: "QC174.12.S43" },
         { id: "_3F-352", name: "서가 352 앞면", start: "QC174.12.Q3", end: "QC176.S67" },
         { id: "_3F-352", name: "서가 352 뒷면", start: "QC176.S67", end: "QC311.류92" },
-        { id: "_3F-353", name: "서가 353 앞면", start: "QC311.이82", end: "QCC454.N8" },
+        { id: "_3F-353", name: "서가 353 앞면", start: "QC311.이82", end: "QC454.N8" },
         { id: "_3F-353", name: "서가 353 뒷면", start: "QC454.O66", end: "QC611.9.C66" },
         { id: "_3F-354", name: "서가 354 앞면", start: "QC611.9.F84", end: "QC718.5.P5" },
         { id: "_3F-354", name: "서가 354 뒷면", start: "QC718.5.P5", end: "QC793.3.F5" },
@@ -413,12 +413,30 @@
     ];
 
     // 🚀 3. 강력한 청구기호 정규화 엔진
+    // 끊어 읽기:  QA / 76 / .654 / .J256 / 2018
+    //   ① 분류 문자 : 알파벳순
+    //   ② 정수      : 정수 크기순 (6자리로 맞춤)
+    //   ③ 소수 확장 : 왼쪽부터 한 자리씩 (없으면 가장 앞)
+    //   ④ 도서기호  : 한글이 영문보다 앞, 숫자는 ③처럼 한 자리씩 (최대 3개)
+    //   ⑤ 연도·권차 : 판정에 쓰지 않음
+    // 각 부분을 공백으로 이어 붙인다. 공백은 숫자·문자보다 앞 순서라
+    // "없는 쪽이 앞"과 "한 자리씩 비교"가 문자열 비교만으로 성립한다.
     function normalizeCN(cn) {
         if (!cn) return "";
-        let out = cn.toUpperCase().replace(/\s+/g, '');
-        out = out.replace(/([A-Z]+)(\d+)/g, (m, p1, p2) => p1 + p2.padStart(5, '0'));
-        out = out.replace(/\.(\d+)/g, (m, p1) => p1.padEnd(5, '0'));
-        return out;
+        // 앞머리에 붙어 온 괄호·세미콜론 등 제거
+        const s = cn.toUpperCase().replace(/^[^A-Z]+/, '');
+        const m = s.match(/^([A-Z]+)\s*(\d+)(?:\.(\d+))?(.*)$/);
+        if (!m) return s.replace(/\s+/g, '');
+        const parts = [m[1], m[2].padStart(6, '0'), m[3] || ''];
+        let rest = m[4];
+        for (let i = 0; i < 3; i++) {
+            const c = rest.match(/^[.\s]*([가-힣]+|[A-Z])(\d+)/);
+            if (!c) break;
+            const isKorean = /[가-힣]/.test(c[1]);
+            parts.push((isKorean ? '0' : '1') + c[1] + c[2]);
+            rest = rest.slice(c[0].length);
+        }
+        return parts.join(' ');
     }
 
     window.onload = function() {
